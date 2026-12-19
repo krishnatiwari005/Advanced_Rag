@@ -1,21 +1,9 @@
-import logging
-import os
 from langchain_core.documents import Document
 from langchain_classic.retrievers.ensemble import EnsembleRetriever
 from langchain_core.retrievers import BaseRetriever
 from langchain_core.runnables.base import Runnable
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
-
-_log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rag_fusion.log")
-
-logger = logging.getLogger("rag_fusion_logger")
-logger.setLevel(logging.INFO)
-
-if not logger.handlers:
-    _file_handler = logging.FileHandler(_log_path)
-    _file_handler.setFormatter(logging.Formatter("%(asctime)s - %(levelname)s - %(message)s"))
-    logger.addHandler(_file_handler)
 
 
 class SubQuerySchema(BaseModel):
@@ -99,12 +87,9 @@ class RAGFusion:
         """
         if not self.llm_chain:
             raise ValueError("LLM chain is not provided for generating sub-queries.")
-        
-        logger.info(f"Generating {self.num_subqueries} sub-queries for main query: '{query}'")
 
         result = self.llm_chain.invoke({"main_query": query, "num_subqueries": self.num_subqueries})
 
-        logger.info(f"Generated sub-queries: {result.sub_queries}")
         return result.sub_queries
     
     
@@ -133,10 +118,7 @@ class RAGFusion:
         # Sort by accumulated score descending and return the documents
         docs_with_scores = doc_scores.values()
         sorted_docs = sorted(docs_with_scores, key=lambda x: x[0], reverse=True)
-        
-        # log the sorted results
-        logger.info(f"RRF Scores with documents: {docs_with_scores}")
-        
+
         return [doc for _, doc in sorted_docs]
     
     
@@ -149,7 +131,6 @@ class RAGFusion:
             sub_queries = self._generate_subqueries(query)
 
             all_retrieved_docs = [self._retrieve_documents(sub_query) for sub_query in sub_queries]
-            logger.info(f"Retrieved documents per sub-query: {[[doc.page_content[0:50] for doc in docs] for docs in all_retrieved_docs]}")
 
             fused_docs = self._reciprocal_rank_fusion(all_retrieved_docs)
             return fused_docs[:self.k]
